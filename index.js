@@ -72,11 +72,15 @@ wss.on('connection', (ws) => {
     buf = lines.pop();
     for (const line of lines) {
       if (!line.trim()) continue;
-      console.log('[pool -> ws]', line.trim());
       try {
         const parsed = JSON.parse(line);
         if (parsed.result && parsed.result.id) {
           clientId = parsed.result.id;
+        }
+        if (parsed.result && parsed.result.status === 'OK') {
+          console.log('[pool] SHARE OK');
+        } else if (parsed.error) {
+          console.log('[pool] ERROR:', JSON.stringify(parsed.error));
         }
       } catch {}
       if (ws.readyState === 1) ws.send(line);
@@ -93,11 +97,11 @@ wss.on('connection', (ws) => {
       } else if (msg.method === 'submit' && msg.params && clientId && !msg.params.id) {
         msg.params.id = clientId;
       }
-      console.log('[ws -> pool]', msg.method, msg.params && msg.params.login);
+      if (msg.method === 'submit') {
+        console.log('[ws -> pool] SUBMIT:', msg.params && msg.params.job_id, msg.params && msg.params.nonce);
+      }
       tcp.write(JSON.stringify(msg) + '\n');
-    } catch (err) {
-      console.log('[ws-pool] parse error:', err.message);
-    }
+    } catch {}
   });
 
   tcp.on('error', (err) => closeAll('tcp error', err.message));
