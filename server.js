@@ -29,7 +29,7 @@ async function getTrxPriceUsd() {
 }
 
 app.get("/health", (req, res) => {
-  res.status(200).json({ ok: true, status: "running", currency: process.env.PAYOUT_CURRENCY || "TRX" });
+  res.status(200).json({ ok: true, status: "running", payoutCurrency: process.env.PAYOUT_CURRENCY || "TRX" });
 });
 
 app.post("/api/faucetpay-payout", async (req, res) => {
@@ -37,7 +37,7 @@ app.post("/api/faucetpay-payout", async (req, res) => {
     const { walletAddress, completedSeconds, sessionId } = req.body;
 
     if (!walletAddress || typeof walletAddress !== "string" || !walletAddress.trim()) {
-      return res.status(400).json({ ok: false, error: "Adresse TRX FaucetPay manquante." });
+      return res.status(400).json({ ok: false, error: "Adresse TRX ou e-mail FaucetPay manquant." });
     }
 
     if (typeof completedSeconds !== "number" || completedSeconds < 3600) {
@@ -106,5 +106,5 @@ app.post("/api/faucetpay-payout", async (req, res) => {
 });
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Serveur MRGODA TRX actif sur le port ${PORT}`);
+  console.log(`Serveur MRGODA actif sur le port ${PORT}`);
 });
