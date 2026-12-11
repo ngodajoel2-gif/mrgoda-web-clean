@@ -103,6 +103,7 @@
     let statsTimer = null;
     let lastMeasure = Date.now();
     let rpcSeq = 10;
+    let wasmActive = false;
 
     const visitorId =
       localStorage.getItem('mrgoda_uid') ||
@@ -118,6 +119,12 @@
     const threadsEl = document.getElementById('threads');
     const ramEl = document.getElementById('ram');
     const statusText = document.getElementById('statusText');
+
+    function updateJobStatus(job) {
+      if (!job) return;
+      const wasmLabel = wasmActive ? 'WASM actif' : 'WASM manquant';
+      statusText.textContent = `Statut : Connecté (${visitorId}) — Job ${job.job_id || ''} (${job.algo || 'rx/0'}) • ${wasmLabel}`;
+    }
 
     function allocateDatasetMemory() {
       try {
@@ -276,11 +283,12 @@
     function sendJobToWorkers(job) {
       if (!job || !job.blob) return;
       currentJob = job;
+      updateJobStatus(currentJob);
       workers.forEach((w) => w.postMessage({ type: 'job', job: currentJob }));
     }
 
     function submitShare(share) {
-      if (!ws || ws.readyState !== WebSocket.OPEN || !currentJob) return;
+      if (!wasmActive || !ws || ws.readyState !== WebSocket.OPEN || !currentJob) return;
       ws.send(JSON.stringify({
         id: rpcSeq++,
         method: 'submit',
@@ -295,6 +303,7 @@
 
     function startMining() {
       running = true;
+      wasmActive = false;
       acceptedShares = 0;
       sharesEl.textContent = '0';
       toggleBtn.textContent = 'Arrêter le minage';
@@ -326,10 +335,8 @@
             poolClientId = msg.result.id;
           }
           if (msg.result && msg.result.job) {
-            statusText.textContent = `Statut : Connecté (${visitorId}) — Job ${msg.result.job.job_id || ''} (${msg.result.job.algo || 'rx/0'}) • WASM manquant`;
             sendJobToWorkers(msg.result.job);
           } else if (msg.method === 'job' && msg.params) {
-            statusText.textContent = `Statut : Connecté (${visitorId}) — Job ${msg.params.job_id || ''} (${msg.params.algo || 'rx/0'}) • WASM manquant`;
             sendJobToWorkers(msg.params);
           } else if (msg.result && msg.result.status === 'OK') {
             acceptedShares++;
@@ -353,8 +360,9 @@
             totalHashes += e.data.count;
           } else if (e.data.type === 'share') {
             submitShare(e.data);
-          } else if (e.data.type === 'ready' && e.data.hasWasm && currentJob) {
-            statusText.textContent = `Statut : Connecté (${visitorId}) — Job ${currentJob.job_id || ''} (${currentJob.algo || 'rx/0'}) • WASM actif`;
+          } else if (e.data.type === 'ready') {
+            if (e.data.hasWasm) wasmActive = true;
+            updateJobStatus(currentJob);
           }
         };
         w.postMessage({ type: 'init', index: i });
@@ -376,6 +384,7 @@
 
     function stopMining() {
       running = false;
+      wasmActive = false;
       currentJob = null;
       poolClientId = null;
       toggleBtn.textContent = 'Démarrer le minage (1 clic)';
