@@ -72,6 +72,7 @@ wss.on('connection', (ws) => {
     buf = lines.pop();
     for (const line of lines) {
       if (!line.trim()) continue;
+      console.log('[pool -> ws]', line.trim());
       try {
         const parsed = JSON.parse(line);
         if (parsed.result && parsed.result.id) {
@@ -92,8 +93,11 @@ wss.on('connection', (ws) => {
       } else if (msg.method === 'submit' && msg.params && clientId && !msg.params.id) {
         msg.params.id = clientId;
       }
+      console.log('[ws -> pool]', msg.method, msg.params && msg.params.login);
       tcp.write(JSON.stringify(msg) + '\n');
-    } catch {}
+    } catch (err) {
+      console.log('[ws-pool] parse error:', err.message);
+    }
   });
 
   tcp.on('error', (err) => closeAll('tcp error', err.message));
