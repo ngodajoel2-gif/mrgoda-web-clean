@@ -1,7 +1,6 @@
 ﻿{
-  "name": "mrgoda-webminer-doge-faucet-trx",
-  "version": "1.4.0",
-  "description": "Minage officiel Flex Native Zpool (c=DOGE) + chrono actif 60 min et paiement utilisateurs FaucetPay TRX",
+  "name": "mrgoda-web",
+  "version": "1.0.0",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -10,7 +9,6 @@
     "node": ">=18.0.0"
   },
   "dependencies": {
-    "dotenv": "^16.4.7",
     "express": "^4.21.2"
   }
 }
