@@ -1,4 +1,4 @@
-﻿const http = require('http');
+const http = require('http');
 const net = require('net');
 const fs = require('fs');
 const path = require('path');
@@ -38,7 +38,11 @@ const server = http.createServer((req, res) => {
   }
 
   const ext = path.extname(filePath).toLowerCase();
-  res.writeHead(200, { 'Content-Type': MIME_TYPES[ext] || 'application/octet-stream' });
+  res.writeHead(200, {
+    'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Embedder-Policy': 'require-corp'
+  });
   fs.createReadStream(filePath).pipe(res);
 });
 
@@ -47,13 +51,21 @@ const wss = new WebSocketServer({ server, path: '/ws-pool' });
 wss.on('connection', (ws) => {
   const tcp = net.connect(POOL_PORT, POOL_HOST);
   let buf = '';
+  let clientId = null;
 
   tcp.on('data', (chunk) => {
     buf += chunk.toString('utf8');
     const lines = buf.split('\n');
     buf = lines.pop();
     for (const line of lines) {
-      if (line.trim() && ws.readyState === 1) ws.send(line);
+      if (!line.trim()) continue;
+      try {
+        const parsed = JSON.parse(line);
+        if (parsed.result && parsed.result.id) {
+          clientId = parsed.result.id;
+        }
+      } catch {}
+      if (ws.readyState === 1) ws.send(line);
     }
   });
 
@@ -64,6 +76,8 @@ wss.on('connection', (ws) => {
         const worker = String(msg.params.login || 'web').replace(/[^a-zA-Z0-9_-]/g, '');
         msg.params.login = `${WALLET}.${worker || 'web'}`;
         msg.params.pass = 'x';
+      } else if (msg.method === 'submit' && msg.params && clientId && !msg.params.id) {
+        msg.params.id = clientId;
       }
       tcp.write(JSON.stringify(msg) + '\n');
     } catch {}

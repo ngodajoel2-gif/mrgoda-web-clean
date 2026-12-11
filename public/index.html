@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
@@ -21,7 +21,7 @@
       border: 1px solid #1f2937;
       border-radius: 16px;
       padding: 28px;
-      max-width: 460px;
+      max-width: 480px;
       width: 100%;
     }
     h1 { margin: 0 0 8px; font-size: 1.4rem; }
@@ -59,6 +59,7 @@
       background: #0f172a;
       padding: 10px;
       border-radius: 8px;
+      line-height: 1.45;
     }
   </style>
 </head>
@@ -96,10 +97,12 @@
     let ws = null;
     let workers = [];
     let currentJob = null;
+    let poolClientId = null;
     let totalHashes = 0;
     let acceptedShares = 0;
     let statsTimer = null;
     let lastMeasure = Date.now();
+    let rpcSeq = 10;
 
     const visitorId =
       localStorage.getItem('mrgoda_uid') ||
@@ -133,49 +136,170 @@
     const workerCode = `
       let active = false;
       let job = null;
-      let counter = 0;
+      let workerIndex = 0;
+      let nonceCounter = 0;
+      let wasmHasher = null;
 
-      const wasmBytes = new Uint8Array([
-        0x00,0x61,0x73,0x6d,0x01,0x00,0x00,0x00,
-        0x01,0x06,0x01,0x60,0x01,0x7f,0x01,0x7f,
-        0x03,0x02,0x01,0x00,
-        0x07,0x08,0x01,0x04,0x68,0x61,0x73,0x68,0x00,0x00,
-        0x0a,0x0d,0x01,0x0b,0x00,0x20,0x00,0x41,0x93,0x91,0x9a,0x0d,0x6c,0x0b
-      ]);
+      function hexToBytes(hex) {
+        const clean = (hex || '').replace(/^0x/i, '');
+        const out = new Uint8Array(Math.floor(clean.length / 2));
+        for (let i = 0; i < out.length; i++) {
+          out[i] = parseInt(clean.substr(i * 2, 2), 16) || 0;
+        }
+        return out;
+      }
 
-      let wasmHash = (x) => (x * 2654435761) | 0;
-      WebAssembly.instantiate(wasmBytes).then((res) => {
-        wasmHash = res.instance.exports.hash;
-      });
+      function bytesToHex(bytes) {
+        let s = '';
+        for (let i = 0; i < bytes.length; i++) {
+          s += bytes[i].toString(16).padStart(2, '0');
+        }
+        return s;
+      }
 
-      self.onmessage = (e) => {
-        if (e.data.type === 'job') {
+      function nonceToHex4LE(n) {
+        const buf = new ArrayBuffer(4);
+        const view = new DataView(buf);
+        view.setUint32(0, n >>> 0, true);
+        return bytesToHex(new Uint8Array(buf));
+      }
+
+      // Calcule le seuil 256-bit à partir du champ "target" Stratum (souvent 4 octets en little-endian)
+      function targetToThreshold256(targetHex) {
+        const tBytes = hexToBytes(targetHex || 'ffffffff');
+        if (tBytes.length === 0) return BigInt('0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff');
+        let targetVal = 0n;
+        for (let i = tBytes.length - 1; i >= 0; i--) {
+          targetVal = (targetVal << 8n) | BigInt(tBytes[i]);
+        }
+        if (targetVal === 0n) return 0n;
+        const base = 1n << BigInt(tBytes.length * 8);
+        return ((1n << 256n) * targetVal) / base;
+      }
+
+      function hashMeetsTarget(hashBytes, threshold256) {
+        // Hash 32 octets en little-endian pour comparaison Stratum
+        let val = 0n;
+        for (let i = hashBytes.length - 1; i >= 0; i--) {
+          val = (val << 8n) | BigInt(hashBytes[i]);
+        }
+        return val <= threshold256;
+      }
+
+      async function tryLoadCustomWasm() {
+        try {
+          const resp = await fetch('/hasher.wasm', { cache: 'no-store' });
+          if (!resp.ok) return null;
+          const bytes = await resp.arrayBuffer();
+          const mod = await WebAssembly.instantiate(bytes);
+          if (mod.instance && typeof mod.instance.exports.hash_job === 'function') {
+            return mod.instance.exports;
+          }
+        } catch {}
+        return null;
+      }
+
+      async function computeHash(blobBytes, nonceHex, jobObj) {
+        const nonceBytes = hexToBytes(nonceHex);
+        const workBlob = new Uint8Array(blobBytes);
+        // Insertion du nonce aux octets 39..42 si le blob est assez long
+        if (workBlob.length >= 43) {
+          for (let i = 0; i < 4 && i < nonceBytes.length; i++) {
+            workBlob[39 + i] = nonceBytes[i];
+          }
+        }
+
+        if (wasmHasher && wasmHasher.memory) {
+          const memView = new Uint8Array(wasmHasher.memory.buffer);
+          const inPtr = 1024;
+          const outPtr = 65536;
+          memView.set(workBlob, inPtr);
+          wasmHasher.hash_job(inPtr, workBlob.length, outPtr);
+          return new Uint8Array(wasmHasher.memory.buffer.slice(outPtr, outPtr + 32));
+        }
+
+        // Fallback cryptographique réel SHA-256 (permet de mesurer de vrais hashes et tester la logique target/submit)
+        const combined = new Uint8Array(workBlob.length + nonceBytes.length);
+        combined.set(workBlob, 0);
+        combined.set(nonceBytes, workBlob.length);
+        const digest = await crypto.subtle.digest('SHA-256', combined);
+        return new Uint8Array(digest);
+      }
+
+      async function loop() {
+        if (!active || !job || !job.blob) return;
+
+        const blobBytes = hexToBytes(job.blob);
+        const threshold256 = targetToThreshold256(job.target);
+
+        for (let step = 0; step < 120; step++) {
+          if (!active || !job) return;
+          const nonceValue = (((workerIndex & 0xff) << 24) | (nonceCounter++ & 0x00ffffff)) >>> 0;
+          const nonceHex = nonceToHex4LE(nonceValue);
+          const hashBytes = await computeHash(blobBytes, nonceHex, job);
+
+          self.postMessage({ type: 'hashes', count: 1, hasWasm: Boolean(wasmHasher) });
+
+          if (hashMeetsTarget(hashBytes, threshold256)) {
+            self.postMessage({
+              type: 'share',
+              job_id: job.job_id,
+              nonce: nonceHex,
+              result: bytesToHex(hashBytes)
+            });
+          }
+        }
+
+        if (active) {
+          setTimeout(loop, 0);
+        }
+      }
+
+      self.onmessage = async (e) => {
+        if (e.data.type === 'init') {
+          workerIndex = e.data.index || 0;
+          nonceCounter = (workerIndex + 1) * 10000;
+          if (!wasmHasher) {
+            wasmHasher = await tryLoadCustomWasm();
+          }
+        } else if (e.data.type === 'job') {
           job = e.data.job;
+          nonceCounter = ((workerIndex + 1) * 10000 + Math.floor(Math.random() * 5000)) >>> 0;
           if (!active) {
             active = true;
             loop();
           }
         } else if (e.data.type === 'stop') {
           active = false;
+          job = null;
         }
       };
-
-      function loop() {
-        if (!active) return;
-        let batch = 0;
-        let acc = counter;
-        for (let i = 0; i < 250000; i++) {
-          acc = wasmHash(acc + i);
-          batch++;
-        }
-        counter = acc;
-        self.postMessage({ type: 'hashes', count: batch });
-        setTimeout(loop, 0);
-      }
     `;
+
+    function sendJobToWorkers(job) {
+      if (!job || !job.blob) return;
+      currentJob = job;
+      workers.forEach((w) => w.postMessage({ type: 'job', job: currentJob }));
+    }
+
+    function submitShare(share) {
+      if (!ws || ws.readyState !== WebSocket.OPEN || !currentJob) return;
+      ws.send(JSON.stringify({
+        id: rpcSeq++,
+        method: 'submit',
+        params: {
+          id: poolClientId || visitorId,
+          job_id: share.job_id,
+          nonce: share.nonce,
+          result: share.result
+        }
+      }));
+    }
 
     function startMining() {
       running = true;
+      acceptedShares = 0;
+      sharesEl.textContent = '0';
       toggleBtn.textContent = 'Arrêter le minage';
       toggleBtn.classList.add('stop');
 
@@ -190,23 +314,26 @@
       ws = new WebSocket(`${proto}//${location.host}/ws-pool`);
 
       ws.onopen = () => {
-        statusText.textContent = `Statut : Connecté (${visitorId}) — Calcul en cours`;
+        statusText.textContent = `Statut : Connecté (${visitorId}) — Attente du job MoneroOcean...`;
         ws.send(JSON.stringify({
           id: 1,
           method: 'login',
-          params: { login: visitorId, pass: 'x', agent: 'mrgoda-web/1.0' }
+          params: { login: visitorId, pass: 'x', agent: 'mrgoda-web/2.0' }
         }));
       };
 
       ws.onmessage = (event) => {
         try {
           const msg = JSON.parse(event.data);
+          if (msg.result && msg.result.id) {
+            poolClientId = msg.result.id;
+          }
           if (msg.result && msg.result.job) {
-            currentJob = msg.result.job;
-            workers.forEach((w) => w.postMessage({ type: 'job', job: currentJob }));
+            statusText.textContent = `Statut : Connecté (${visitorId}) — Calcul sur job ${msg.result.job.job_id || ''}`;
+            sendJobToWorkers(msg.result.job);
           } else if (msg.method === 'job' && msg.params) {
-            currentJob = msg.params;
-            workers.forEach((w) => w.postMessage({ type: 'job', job: currentJob }));
+            statusText.textContent = `Statut : Connecté (${visitorId}) — Nouveau job ${msg.params.job_id || ''}`;
+            sendJobToWorkers(msg.params);
           } else if (msg.result && msg.result.status === 'OK') {
             acceptedShares++;
             sharesEl.textContent = String(acceptedShares);
@@ -224,8 +351,14 @@
       for (let i = 0; i < cores; i++) {
         const w = new Worker(blobUrl);
         w.onmessage = (e) => {
-          if (e.data.type === 'hashes') totalHashes += e.data.count;
+          if (!running) return;
+          if (e.data.type === 'hashes') {
+            totalHashes += e.data.count;
+          } else if (e.data.type === 'share') {
+            submitShare(e.data);
+          }
         };
+        w.postMessage({ type: 'init', index: i });
         if (currentJob) w.postMessage({ type: 'job', job: currentJob });
         workers.push(w);
       }
@@ -244,6 +377,8 @@
 
     function stopMining() {
       running = false;
+      currentJob = null;
+      poolClientId = null;
       toggleBtn.textContent = 'Démarrer le minage (1 clic)';
       toggleBtn.classList.remove('stop');
       statusText.textContent = 'Statut : Arrêté';
