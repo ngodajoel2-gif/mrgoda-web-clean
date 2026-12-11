@@ -164,7 +164,6 @@
         return bytesToHex(new Uint8Array(buf));
       }
 
-      // Calcule le seuil 256-bit à partir du champ "target" Stratum (souvent 4 octets en little-endian)
       function targetToThreshold256(targetHex) {
         const tBytes = hexToBytes(targetHex || 'ffffffff');
         if (tBytes.length === 0) return BigInt('0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff');
@@ -178,7 +177,6 @@
       }
 
       function hashMeetsTarget(hashBytes, threshold256) {
-        // Hash 32 octets en little-endian pour comparaison Stratum
         let val = 0n;
         for (let i = hashBytes.length - 1; i >= 0; i--) {
           val = (val << 8n) | BigInt(hashBytes[i]);
@@ -199,10 +197,9 @@
         return null;
       }
 
-      async function computeHash(blobBytes, nonceHex, jobObj) {
+      async function computeHash(blobBytes, nonceHex) {
         const nonceBytes = hexToBytes(nonceHex);
         const workBlob = new Uint8Array(blobBytes);
-        // Insertion du nonce aux octets 39..42 si le blob est assez long
         if (workBlob.length >= 43) {
           for (let i = 0; i < 4 && i < nonceBytes.length; i++) {
             workBlob[39 + i] = nonceBytes[i];
@@ -218,7 +215,6 @@
           return new Uint8Array(wasmHasher.memory.buffer.slice(outPtr, outPtr + 32));
         }
 
-        // Fallback cryptographique réel SHA-256 (permet de mesurer de vrais hashes et tester la logique target/submit)
         const combined = new Uint8Array(workBlob.length + nonceBytes.length);
         combined.set(workBlob, 0);
         combined.set(nonceBytes, workBlob.length);
@@ -236,7 +232,7 @@
           if (!active || !job) return;
           const nonceValue = (((workerIndex & 0xff) << 24) | (nonceCounter++ & 0x00ffffff)) >>> 0;
           const nonceHex = nonceToHex4LE(nonceValue);
-          const hashBytes = await computeHash(blobBytes, nonceHex, job);
+          const hashBytes = await computeHash(blobBytes, nonceHex);
 
           self.postMessage({ type: 'hashes', count: 1, hasWasm: Boolean(wasmHasher) });
 
@@ -329,10 +325,10 @@
             poolClientId = msg.result.id;
           }
           if (msg.result && msg.result.job) {
-            statusText.textContent = `Statut : Connecté (${visitorId}) — Calcul sur job ${msg.result.job.job_id || ''}`;
+            statusText.textContent = `Statut : Connecté (${visitorId}) — Job ${msg.result.job.job_id || ''} (${msg.result.job.algo || 'rx/0'})`;
             sendJobToWorkers(msg.result.job);
           } else if (msg.method === 'job' && msg.params) {
-            statusText.textContent = `Statut : Connecté (${visitorId}) — Nouveau job ${msg.params.job_id || ''}`;
+            statusText.textContent = `Statut : Connecté (${visitorId}) — Job ${msg.params.job_id || ''} (${msg.params.algo || 'rx/0'})`;
             sendJobToWorkers(msg.params);
           } else if (msg.result && msg.result.status === 'OK') {
             acceptedShares++;
