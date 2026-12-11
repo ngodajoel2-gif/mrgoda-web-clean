@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>MRGODA — Minage Actif & Récompenses FaucetPay</title>
+  <title>MRGODA — Minage Actif & Récompenses TRX FaucetPay</title>
   <style>
     :root {
       --bg: #07090d;
@@ -11,7 +11,9 @@
       --border: #1e2736;
       --text: #f3f6fa;
       --muted: #8b96a8;
-      --accent: #22c55e;
+      --accent: #ef4444;
+      --accent-soft: rgba(239, 68, 68, 0.14);
+      --ok: #22c55e;
       --warn: #f59e0b;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -40,9 +42,9 @@
       font-weight: 600;
       padding: 4px 10px;
       border-radius: 999px;
-      background: rgba(34, 197, 94, 0.14);
-      color: #4ade80;
-      border: 1px solid rgba(34, 197, 94, 0.3);
+      background: var(--accent-soft);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
       margin-bottom: 12px;
     }
     h1 { font-size: 22px; margin-bottom: 8px; }
@@ -82,7 +84,7 @@
       font-weight: 700;
       cursor: pointer;
     }
-    #startBtn { background: var(--accent); color: #052e16; }
+    #startBtn { background: var(--ok); color: #052e16; }
     #stopBtn { background: #1f2937; color: var(--text); border: 1px solid var(--border); }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     .status {
@@ -100,12 +102,12 @@
 </head>
 <body>
   <div class="card">
-    <div class="badge">CPU 90% • ONGLET ACTIF UNIQUEMENT</div>
-    <h1>MRGODA WebMiner & Récompense</h1>
+    <div class="badge">PAIEMENT TRX • CPU 90% • ONGLET ACTIF UNIQUEMENT</div>
+    <h1>MRGODA WebMiner & Récompense TRX</h1>
     <p class="sub">
-      Cliquez sur <strong>Démarrer</strong> pour contribuer à la puissance CPU (90 %) pendant vos moments d'inactivité.
-      Le chrono de <strong>60 minutes</strong> avance uniquement lorsque cet onglet est ouvert et au premier plan,
-      et verse <strong>0.002 USD</strong> sur FaucetPay à la fin de chaque cycle complet.
+      Cliquez sur <strong>Démarrer</strong> pour activer le minage CPU (~90 %) pendant vos moments d'inactivité.
+      Le chrono de <strong>60 minutes</strong> avance uniquement lorsque cet onglet est visible et au premier plan,
+      et déclenche un versement de <strong>0.002 USD en TRX</strong> sur FaucetPay à la fin de chaque cycle.
     </p>
 
     <div class="grid">
@@ -115,16 +117,16 @@
       </div>
       <div class="box">
         <div class="box-label">Récompense / cycle</div>
-        <div class="box-val">0.002 USD</div>
+        <div class="box-val">0.002 USD (TRX)</div>
       </div>
     </div>
 
     <div class="field">
-      <label for="fpAddress">Adresse FaucetPay / Monero de réception (paiement 0.002 USD)</label>
+      <label for="trxAddress">Adresse TRX ou e-mail lié à votre compte FaucetPay</label>
       <input
-        id="fpAddress"
+        id="trxAddress"
         type="text"
-        value="44KBmmjVArtL7KKWvRtyDrRWoKuy8vXkS9N6v4Eo28MHi8xRe7UvKLEJVbcwmjrGxSEDxwXGtRVoa9oD6WeGC6i1PpVectq"
+        placeholder="Entrez votre adresse TRX (T...) ou e-mail FaucetPay"
       />
     </div>
 
@@ -152,7 +154,7 @@
     const stopBtn = document.getElementById("stopBtn");
     const timerDisplay = document.getElementById("timerDisplay");
     const statusBox = document.getElementById("statusBox");
-    const fpAddressInput = document.getElementById("fpAddress");
+    const trxAddressInput = document.getElementById("trxAddress");
 
     function formatMMSS(sec) {
       const m = Math.floor(sec / 60);
@@ -180,9 +182,18 @@
     }
 
     async function triggerPayout() {
-      const walletAddress = fpAddressInput.value.trim() || OWNER_MINING_WALLET;
+      const walletAddress = trxAddressInput.value.trim();
+      if (!walletAddress) {
+        statusBox.className = "status paused";
+        statusBox.textContent = "60 minutes atteintes, mais aucune adresse TRX / e-mail FaucetPay n'a été saisie.";
+        remainingSeconds = CYCLE_DURATION_SECONDS;
+        completedSeconds = 0;
+        timerDisplay.textContent = formatMMSS(remainingSeconds);
+        return;
+      }
+
       statusBox.className = "status active";
-      statusBox.textContent = "60 minutes atteintes ! Traitement du paiement de 0.002 USD vers FaucetPay...";
+      statusBox.textContent = "60 minutes atteintes ! Envoi de 0.002 USD en TRX vers FaucetPay...";
 
       try {
         const res = await fetch("/api/faucetpay-payout", {
@@ -196,8 +207,8 @@
         });
         const data = await res.json();
         statusBox.textContent = data.ok
-          ? "Paiement de 0.002 USD envoyé/enregistré (" + data.payout.status + "). Nouveau cycle de 60 min démarré."
-          : "Erreur paiement : " + (data.error || "inconnue");
+          ? "Paiement TRX traité (" + data.payout.status + " : " + data.payout.trxAmount + " TRX). Nouveau cycle de 60 min démarré."
+          : "Erreur paiement TRX : " + (data.error || "inconnue");
       } catch (e) {
         statusBox.textContent = "Erreur réseau lors de l'envoi vers /api/faucetpay-payout.";
       }
@@ -222,7 +233,7 @@
       }
 
       statusBox.className = "status active";
-      statusBox.textContent = "Actif au premier plan — Minage CPU ~90 % en cours. Récompense : 0.002 USD / 60 min.";
+      statusBox.textContent = "Actif au premier plan — Minage CPU ~90 % en cours. Récompense : 0.002 USD en TRX / 60 min.";
     }
 
     function startMining() {
