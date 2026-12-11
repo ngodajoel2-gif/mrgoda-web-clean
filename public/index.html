@@ -236,7 +236,7 @@
 
           self.postMessage({ type: 'hashes', count: 1, hasWasm: Boolean(wasmHasher) });
 
-          if (hashMeetsTarget(hashBytes, threshold256)) {
+          if (wasmHasher && hashMeetsTarget(hashBytes, threshold256)) {
             self.postMessage({
               type: 'share',
               job_id: job.job_id,
