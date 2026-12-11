@@ -77,7 +77,7 @@ wss.on('connection', (ws) => {
         if (parsed.result && parsed.result.id) {
           clientId = parsed.result.id;
         }
-        if (parsed.result && parsed.result.status === 'OK') {
+        if (parsed.result && parsed.result.status === 'OK' && parsed.id !== 1) {
           console.log('[pool] SHARE OK');
         } else if (parsed.error) {
           console.log('[pool] ERROR:', JSON.stringify(parsed.error));
