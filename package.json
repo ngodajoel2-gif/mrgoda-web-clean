@@ -1,7 +1,7 @@
 ﻿{
   "name": "mrgoda-webminer-faucet-trx",
-  "version": "1.1.0",
-  "description": "Plateforme webminer CPU 90%, chrono 60 min actif uniquement et paiement FaucetPay en TRX",
+  "version": "1.2.0",
+  "description": "Plateforme webminer officiel Crypto-Webminer Flex Native + paiement FaucetPay TRX",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

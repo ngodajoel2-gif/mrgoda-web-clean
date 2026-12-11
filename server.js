@@ -53,7 +53,6 @@ app.post("/api/faucetpay-payout", async (req, res) => {
     const apiKey = (process.env.FAUCETPAY_API_KEY || "").trim();
     const trxPriceUsd = await getTrxPriceUsd();
     const trxAmount = usdAmount / trxPriceUsd;
-    // 1 TRX = 1,000,000 sun (1e6)
     const sunAmount = Math.max(1, Math.round(trxAmount * 1e6));
 
     const entry = {

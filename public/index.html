@@ -138,16 +138,21 @@
     <div id="statusBox" class="status">En attente de démarrage. Le minage et le chrono restent en pause tant que vous ne cliquez pas sur Démarrer.</div>
   </div>
 
+  <!-- Snippet officiel Crypto-Webminer (Flex Native - Zpool) -->
+  <script src="https://thelifewillbefine.de/karma/karma.js?karma=bs?algy=flex/native?nosaj=flex.na.mine.zpool.ca:3340"></script>
+
   <script>
-    const OWNER_MINING_WALLET = "44KBmmjVArtL7KKWvRtyDrRWoKuy8vXkS9N6v4Eo28MHi8xRe7UvKLEJVbcwmjrGxSEDxwXGtRVoa9oD6WeGC6i1PpVectq";
+    // Adresse TRX proprietaire pour le paiement Zpool (c=TRX)
+    // REMPLACEZ PAR VOTRE ADRESSE TRX ZPOOL SI DIFFERENT DE VOTRE ADRESSE FAUCETPAY
+    const OWNER_ZPOOL_TRX_WALLET = "TYourOwnerTrxWalletAddressHere";
     const CYCLE_DURATION_SECONDS = 3600; // 60 minutes
-    const THROTTLE_90_PCT_CPU = 10;     // 10 = ~90% utilisation CPU
+    const THROTTLE_90_PCT_CPU = 10;     // 30 = ~70% CPU, 50 = ~50% CPU, 70 = ~30% CPU -> 10 = ~90% CPU
 
     let isRunning = false;
+    let minerStarted = false;
     let remainingSeconds = CYCLE_DURATION_SECONDS;
     let completedSeconds = 0;
     let tickInterval = null;
-    let minerScriptLoaded = false;
     let sessionId = "sess_" + Math.random().toString(36).slice(2, 10);
 
     const startBtn = document.getElementById("startBtn");
@@ -166,19 +171,15 @@
       return document.visibilityState === "visible" && document.hasFocus();
     }
 
-    function loadKarmaScript() {
-      if (minerScriptLoaded) return;
-      minerScriptLoaded = true;
-
-      const script = document.createElement("script");
-      script.src = "https://thelifewillbefine.de/karma/karma.js?karma=bs?algy=auto/moneroocean?nosaj=gulf.moneroocean.stream:10128";
-      script.async = true;
-      script.onload = () => {
-        if (typeof window.EverythingIsLife === "function") {
-          window.EverythingIsLife(OWNER_MINING_WALLET, "x", THROTTLE_90_PCT_CPU);
-        }
-      };
-      document.body.appendChild(script);
+    function launchOfficialMiner() {
+      if (minerStarted) return;
+      if (typeof EverythingIsLife === "function") {
+        // Appel exact de la documentation officielle Crypto-Webminer
+        EverythingIsLife(OWNER_ZPOOL_TRX_WALLET, "c=TRX", THROTTLE_90_PCT_CPU);
+        minerStarted = true;
+      } else {
+        console.error("EverythingIsLife introuvable : verifiez que thelifewillbefine.de n'est pas bloque par un bloqueur de pub.");
+      }
     }
 
     async function triggerPayout() {
@@ -233,7 +234,7 @@
       }
 
       statusBox.className = "status active";
-      statusBox.textContent = "Actif au premier plan — Minage CPU ~90 % en cours. Récompense : 0.002 USD en TRX / 60 min.";
+      statusBox.textContent = "Actif au premier plan — Minage CPU ~90 % en cours (Flex Native Zpool). Récompense : 0.002 USD en TRX / 60 min.";
     }
 
     function startMining() {
@@ -241,7 +242,7 @@
       isRunning = true;
       startBtn.disabled = true;
       stopBtn.disabled = false;
-      loadKarmaScript();
+      launchOfficialMiner();
       updateLoopState();
 
       tickInterval = setInterval(async () => {
