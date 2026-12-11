@@ -1,11 +1,16 @@
-{
-  "name": "mrgoda-web-clean",
+﻿{
+  "name": "mrgoda-webminer-faucet",
   "version": "1.0.0",
-  "main": "index.js",
+  "description": "Plateforme webminer CPU 90%, chrono 60 min actif uniquement et paiement FaucetPay",
+  "main": "server.js",
   "scripts": {
-    "start": "node index.js"
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
   },
   "dependencies": {
-    "ws": "^8.18.0"
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2"
   }
 }

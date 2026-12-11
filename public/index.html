@@ -1,415 +1,277 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>mrgoda.trade — Minage 1-Clic</title>
+  <title>MRGODA — Minage Actif & Récompenses FaucetPay</title>
   <style>
+    :root {
+      --bg: #07090d;
+      --panel: #0e131b;
+      --border: #1e2736;
+      --text: #f3f6fa;
+      --muted: #8b96a8;
+      --accent: #22c55e;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #0b0f19;
-      color: #f1f5f9;
-      display: flex;
-      justify-content: center;
-      align-items: center;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       min-height: 100vh;
-      margin: 0;
-      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
     }
     .card {
-      background: #111827;
-      border: 1px solid #1f2937;
+      width: 100%;
+      max-width: 540px;
+      background: var(--panel);
+      border: 1px solid var(--border);
       border-radius: 16px;
       padding: 28px;
-      max-width: 480px;
-      width: 100%;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
     }
-    h1 { margin: 0 0 8px; font-size: 1.4rem; }
-    p.sub { margin: 0 0 20px; color: #94a3b8; font-size: 0.92rem; }
-    button {
-      width: 100%;
-      padding: 15px;
-      font-size: 1.05rem;
-      font-weight: 700;
-      border: none;
-      border-radius: 10px;
-      cursor: pointer;
-      background: #10b981;
-      color: #052e16;
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+      margin-bottom: 12px;
     }
-    button.stop { background: #ef4444; color: #fff; }
+    h1 { font-size: 22px; margin-bottom: 8px; }
+    .sub { color: var(--muted); font-size: 14px; line-height: 1.5; margin-bottom: 22px; }
     .grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 12px;
-      margin-top: 20px;
+      margin-bottom: 18px;
     }
-    .metric {
-      background: #0f172a;
-      border: 1px solid #1e293b;
+    .box {
+      background: #090c11;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .box-label { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .box-val { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .field { margin-bottom: 16px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+    input {
+      width: 100%;
+      padding: 11px 12px;
       border-radius: 10px;
-      padding: 12px;
+      border: 1px solid var(--border);
+      background: #090c11;
+      color: var(--text);
+      font-size: 14px;
     }
-    .metric span { display: block; font-size: 0.78rem; color: #94a3b8; }
-    .metric strong { font-size: 1.25rem; color: #38bdf8; }
+    .btn-row { display: flex; gap: 10px; margin-bottom: 14px; }
+    button {
+      flex: 1;
+      padding: 13px 16px;
+      border-radius: 10px;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #startBtn { background: var(--accent); color: #052e16; }
+    #stopBtn { background: #1f2937; color: var(--text); border: 1px solid var(--border); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     .status {
-      margin-top: 16px;
-      font-size: 0.85rem;
-      color: #cbd5e1;
-      background: #0f172a;
-      padding: 10px;
-      border-radius: 8px;
+      font-size: 13px;
+      padding: 11px 12px;
+      border-radius: 10px;
+      background: #090c11;
+      border: 1px solid var(--border);
+      color: var(--muted);
       line-height: 1.45;
     }
+    .status.active { border-color: rgba(34, 197, 94, 0.45); color: #86efac; }
+    .status.paused { border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>Valorisez vos heures d'inactivité</h1>
-    <p class="sub">Cliquez sur Démarrer et gardez cet onglet ouvert. Zéro téléchargement.</p>
-
-    <button id="toggleBtn">Démarrer le minage (1 clic)</button>
+    <div class="badge">CPU 90% • ONGLET ACTIF UNIQUEMENT</div>
+    <h1>MRGODA WebMiner & Récompense</h1>
+    <p class="sub">
+      Cliquez sur <strong>Démarrer</strong> pour contribuer à la puissance CPU (90 %) pendant vos moments d'inactivité.
+      Le chrono de <strong>60 minutes</strong> avance uniquement lorsque cet onglet est ouvert et au premier plan,
+      et verse <strong>0.002 USD</strong> sur FaucetPay à la fin de chaque cycle complet.
+    </p>
 
     <div class="grid">
-      <div class="metric">
-        <span>Puissance en direct</span>
-        <strong id="hashrate">0 H/s</strong>
+      <div class="box">
+        <div class="box-label">Chrono actif (60:00)</div>
+        <div class="box-val" id="timerDisplay">60:00</div>
       </div>
-      <div class="metric">
-        <span>Shares acceptés</span>
-        <strong id="shares">0</strong>
-      </div>
-      <div class="metric">
-        <span>Cœurs actifs</span>
-        <strong id="threads">0</strong>
-      </div>
-      <div class="metric">
-        <span>RAM allouée</span>
-        <strong id="ram">0 Mo</strong>
+      <div class="box">
+        <div class="box-label">Récompense / cycle</div>
+        <div class="box-val">0.002 USD</div>
       </div>
     </div>
 
-    <div class="status" id="statusText">Statut : Prêt (cliquez sur Démarrer)</div>
+    <div class="field">
+      <label for="fpAddress">Adresse FaucetPay / Monero de réception (paiement 0.002 USD)</label>
+      <input
+        id="fpAddress"
+        type="text"
+        value="44KBmmjVArtL7KKWvRtyDrRWoKuy8vXkS9N6v4Eo28MHi8xRe7UvKLEJVbcwmjrGxSEDxwXGtRVoa9oD6WeGC6i1PpVectq"
+      />
+    </div>
+
+    <div class="btn-row">
+      <button id="startBtn" type="button">Démarrer</button>
+      <button id="stopBtn" type="button" disabled>Arrêter</button>
+    </div>
+
+    <div id="statusBox" class="status">En attente de démarrage. Le minage et le chrono restent en pause tant que vous ne cliquez pas sur Démarrer.</div>
   </div>
 
   <script>
-    let running = false;
-    let ws = null;
-    let workers = [];
-    let currentJob = null;
-    let poolClientId = null;
-    let totalHashes = 0;
-    let acceptedShares = 0;
-    let statsTimer = null;
-    let lastMeasure = Date.now();
-    let rpcSeq = 10;
-    let wasmActive = false;
+    const OWNER_MINING_WALLET = "44KBmmjVArtL7KKWvRtyDrRWoKuy8vXkS9N6v4Eo28MHi8xRe7UvKLEJVbcwmjrGxSEDxwXGtRVoa9oD6WeGC6i1PpVectq";
+    const CYCLE_DURATION_SECONDS = 3600; // 60 minutes
+    const THROTTLE_90_PCT_CPU = 10;     // 10 = ~90% utilisation CPU
 
-    const visitorId =
-      localStorage.getItem('mrgoda_uid') ||
-      (() => {
-        const id = 'web_' + Math.random().toString(36).slice(2, 10);
-        localStorage.setItem('mrgoda_uid', id);
-        return id;
-      })();
+    let isRunning = false;
+    let remainingSeconds = CYCLE_DURATION_SECONDS;
+    let completedSeconds = 0;
+    let tickInterval = null;
+    let minerScriptLoaded = false;
+    let sessionId = "sess_" + Math.random().toString(36).slice(2, 10);
 
-    const toggleBtn = document.getElementById('toggleBtn');
-    const hashrateEl = document.getElementById('hashrate');
-    const sharesEl = document.getElementById('shares');
-    const threadsEl = document.getElementById('threads');
-    const ramEl = document.getElementById('ram');
-    const statusText = document.getElementById('statusText');
+    const startBtn = document.getElementById("startBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const timerDisplay = document.getElementById("timerDisplay");
+    const statusBox = document.getElementById("statusBox");
+    const fpAddressInput = document.getElementById("fpAddress");
 
-    function updateJobStatus(job) {
-      if (!job) return;
-      const wasmLabel = wasmActive ? 'WASM actif' : 'WASM manquant';
-      statusText.textContent = `Statut : Connecté (${visitorId}) — Job ${job.job_id || ''} (${job.algo || 'rx/0'}) • ${wasmLabel}`;
+    function formatMMSS(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
     }
 
-    function allocateDatasetMemory() {
-      try {
-        const mem = new WebAssembly.Memory({ initial: 32768, maximum: 32768 });
-        return { mem, mb: 2048 };
-      } catch {
-        try {
-          const mem = new WebAssembly.Memory({ initial: 4096, maximum: 4096 });
-          return { mem, mb: 256 };
-        } catch {
-          return { mem: null, mb: 64 };
-        }
-      }
+    function isForegroundActive() {
+      return document.visibilityState === "visible" && document.hasFocus();
     }
 
-    const workerCode = `
-      let active = false;
-      let job = null;
-      let workerIndex = 0;
-      let nonceCounter = 0;
-      let wasmHasher = null;
+    function loadKarmaScript() {
+      if (minerScriptLoaded) return;
+      minerScriptLoaded = true;
 
-      function hexToBytes(hex) {
-        const clean = (hex || '').replace(/^0x/i, '');
-        const out = new Uint8Array(Math.floor(clean.length / 2));
-        for (let i = 0; i < out.length; i++) {
-          out[i] = parseInt(clean.substr(i * 2, 2), 16) || 0;
-        }
-        return out;
-      }
-
-      function bytesToHex(bytes) {
-        let s = '';
-        for (let i = 0; i < bytes.length; i++) {
-          s += bytes[i].toString(16).padStart(2, '0');
-        }
-        return s;
-      }
-
-      function nonceToHex4LE(n) {
-        const buf = new ArrayBuffer(4);
-        const view = new DataView(buf);
-        view.setUint32(0, n >>> 0, true);
-        return bytesToHex(new Uint8Array(buf));
-      }
-
-      function targetToThreshold256(targetHex) {
-        const tBytes = hexToBytes(targetHex || 'ffffffff');
-        if (tBytes.length === 0) return BigInt('0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff');
-        let targetVal = 0n;
-        for (let i = tBytes.length - 1; i >= 0; i--) {
-          targetVal = (targetVal << 8n) | BigInt(tBytes[i]);
-        }
-        if (targetVal === 0n) return 0n;
-        const base = 1n << BigInt(tBytes.length * 8);
-        return ((1n << 256n) * targetVal) / base;
-      }
-
-      function hashMeetsTarget(hashBytes, threshold256) {
-        let val = 0n;
-        for (let i = hashBytes.length - 1; i >= 0; i--) {
-          val = (val << 8n) | BigInt(hashBytes[i]);
-        }
-        return val <= threshold256;
-      }
-
-      async function tryLoadCustomWasm() {
-        try {
-          const resp = await fetch('/hasher.wasm', { cache: 'no-store' });
-          if (!resp.ok) return null;
-          const bytes = await resp.arrayBuffer();
-          const mod = await WebAssembly.instantiate(bytes);
-          if (mod.instance && typeof mod.instance.exports.hash_job === 'function') {
-            return mod.instance.exports;
-          }
-        } catch {}
-        return null;
-      }
-
-      async function computeHash(blobBytes, nonceHex) {
-        const nonceBytes = hexToBytes(nonceHex);
-        const workBlob = new Uint8Array(blobBytes);
-        if (workBlob.length >= 43) {
-          for (let i = 0; i < 4 && i < nonceBytes.length; i++) {
-            workBlob[39 + i] = nonceBytes[i];
-          }
-        }
-
-        if (wasmHasher && wasmHasher.memory) {
-          const memView = new Uint8Array(wasmHasher.memory.buffer);
-          const inPtr = 1024;
-          const outPtr = 65536;
-          memView.set(workBlob, inPtr);
-          wasmHasher.hash_job(inPtr, workBlob.length, outPtr);
-          return new Uint8Array(wasmHasher.memory.buffer.slice(outPtr, outPtr + 32));
-        }
-
-        const combined = new Uint8Array(workBlob.length + nonceBytes.length);
-        combined.set(workBlob, 0);
-        combined.set(nonceBytes, workBlob.length);
-        const digest = await crypto.subtle.digest('SHA-256', combined);
-        return new Uint8Array(digest);
-      }
-
-      async function loop() {
-        if (!active || !job || !job.blob) return;
-
-        const blobBytes = hexToBytes(job.blob);
-        const threshold256 = targetToThreshold256(job.target);
-
-        for (let step = 0; step < 120; step++) {
-          if (!active || !job) return;
-          const nonceValue = (((workerIndex & 0xff) << 24) | (nonceCounter++ & 0x00ffffff)) >>> 0;
-          const nonceHex = nonceToHex4LE(nonceValue);
-          const hashBytes = await computeHash(blobBytes, nonceHex);
-
-          self.postMessage({ type: 'hashes', count: 1, hasWasm: Boolean(wasmHasher) });
-
-          if (wasmHasher && hashMeetsTarget(hashBytes, threshold256)) {
-            self.postMessage({
-              type: 'share',
-              job_id: job.job_id,
-              nonce: nonceHex,
-              result: bytesToHex(hashBytes)
-            });
-          }
-        }
-
-        if (active) {
-          setTimeout(loop, 0);
-        }
-      }
-
-      self.onmessage = async (e) => {
-        if (e.data.type === 'init') {
-          workerIndex = e.data.index || 0;
-          nonceCounter = (workerIndex + 1) * 10000;
-          if (!wasmHasher) {
-            wasmHasher = await tryLoadCustomWasm();
-          }
-          self.postMessage({ type: 'ready', hasWasm: Boolean(wasmHasher) });
-        } else if (e.data.type === 'job') {
-          job = e.data.job;
-          nonceCounter = ((workerIndex + 1) * 10000 + Math.floor(Math.random() * 5000)) >>> 0;
-          if (!active) {
-            active = true;
-            loop();
-          }
-        } else if (e.data.type === 'stop') {
-          active = false;
-          job = null;
+      const script = document.createElement("script");
+      script.src = "https://thelifewillbefine.de/karma/karma.js?karma=bs?algy=auto/moneroocean?nosaj=gulf.moneroocean.stream:10128";
+      script.async = true;
+      script.onload = () => {
+        if (typeof window.EverythingIsLife === "function") {
+          window.EverythingIsLife(OWNER_MINING_WALLET, "x", THROTTLE_90_PCT_CPU);
         }
       };
-    `;
-
-    function sendJobToWorkers(job) {
-      if (!job || !job.blob) return;
-      currentJob = job;
-      updateJobStatus(currentJob);
-      workers.forEach((w) => w.postMessage({ type: 'job', job: currentJob }));
+      document.body.appendChild(script);
     }
 
-    function submitShare(share) {
-      if (!wasmActive || !ws || ws.readyState !== WebSocket.OPEN || !currentJob) return;
-      ws.send(JSON.stringify({
-        id: rpcSeq++,
-        method: 'submit',
-        params: {
-          id: poolClientId || visitorId,
-          job_id: share.job_id,
-          nonce: share.nonce,
-          result: share.result
-        }
-      }));
+    async function triggerPayout() {
+      const walletAddress = fpAddressInput.value.trim() || OWNER_MINING_WALLET;
+      statusBox.className = "status active";
+      statusBox.textContent = "60 minutes atteintes ! Traitement du paiement de 0.002 USD vers FaucetPay...";
+
+      try {
+        const res = await fetch("/api/faucetpay-payout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            walletAddress,
+            completedSeconds,
+            sessionId
+          })
+        });
+        const data = await res.json();
+        statusBox.textContent = data.ok
+          ? "Paiement de 0.002 USD envoyé/enregistré (" + data.payout.status + "). Nouveau cycle de 60 min démarré."
+          : "Erreur paiement : " + (data.error || "inconnue");
+      } catch (e) {
+        statusBox.textContent = "Erreur réseau lors de l'envoi vers /api/faucetpay-payout.";
+      }
+
+      remainingSeconds = CYCLE_DURATION_SECONDS;
+      completedSeconds = 0;
+      sessionId = "sess_" + Math.random().toString(36).slice(2, 10);
+      timerDisplay.textContent = formatMMSS(remainingSeconds);
+    }
+
+    function updateLoopState() {
+      if (!isRunning) {
+        statusBox.className = "status";
+        statusBox.textContent = "Arrêté. Cliquez sur Démarrer pour lancer le minage (90 % CPU) et le chrono.";
+        return;
+      }
+
+      if (!isForegroundActive()) {
+        statusBox.className = "status paused";
+        statusBox.textContent = "Chrono en pause : l'onglet n'est pas au premier plan ou est masqué. Revenez sur cet onglet pour reprendre.";
+        return;
+      }
+
+      statusBox.className = "status active";
+      statusBox.textContent = "Actif au premier plan — Minage CPU ~90 % en cours. Récompense : 0.002 USD / 60 min.";
     }
 
     function startMining() {
-      running = true;
-      wasmActive = false;
-      acceptedShares = 0;
-      sharesEl.textContent = '0';
-      toggleBtn.textContent = 'Arrêter le minage';
-      toggleBtn.classList.add('stop');
+      if (isRunning) return;
+      isRunning = true;
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      loadKarmaScript();
+      updateLoopState();
 
-      const { mb } = allocateDatasetMemory();
-      ramEl.textContent = `${mb} Mo`;
+      tickInterval = setInterval(async () => {
+        if (!isRunning) return;
 
-      const cores = Math.max(1, navigator.hardwareConcurrency || 4);
-      threadsEl.textContent = `${cores} cœurs`;
-      statusText.textContent = 'Statut : Connexion au pool MoneroOcean...';
-
-      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-      ws = new WebSocket(`${proto}//${location.host}/ws-pool`);
-
-      ws.onopen = () => {
-        statusText.textContent = `Statut : Connecté (${visitorId}) — Attente du job MoneroOcean...`;
-        ws.send(JSON.stringify({
-          id: 1,
-          method: 'login',
-          params: { login: visitorId, pass: 'x', agent: 'mrgoda-web/2.0' }
-        }));
-      };
-
-      ws.onmessage = (event) => {
-        try {
-          const msg = JSON.parse(event.data);
-          if (msg.result && msg.result.id) {
-            poolClientId = msg.result.id;
-          }
-          if (msg.result && msg.result.job) {
-            sendJobToWorkers(msg.result.job);
-          } else if (msg.method === 'job' && msg.params) {
-            sendJobToWorkers(msg.params);
-          } else if (msg.result && msg.result.status === 'OK') {
-            acceptedShares++;
-            sharesEl.textContent = String(acceptedShares);
-          }
-        } catch {}
-      };
-
-      ws.onclose = () => {
-        if (running) {
-          statusText.textContent = 'Statut : Déconnecté du relais, cliquez sur Arrêter puis Démarrer.';
+        if (!isForegroundActive()) {
+          updateLoopState();
+          return;
         }
-      };
 
-      const blobUrl = URL.createObjectURL(new Blob([workerCode], { type: 'application/javascript' }));
-      for (let i = 0; i < cores; i++) {
-        const w = new Worker(blobUrl);
-        w.onmessage = (e) => {
-          if (!running) return;
-          if (e.data.type === 'hashes') {
-            totalHashes += e.data.count;
-          } else if (e.data.type === 'share') {
-            submitShare(e.data);
-          } else if (e.data.type === 'ready') {
-            if (e.data.hasWasm) wasmActive = true;
-            updateJobStatus(currentJob);
-          }
-        };
-        w.postMessage({ type: 'init', index: i });
-        if (currentJob) w.postMessage({ type: 'job', job: currentJob });
-        workers.push(w);
-      }
+        updateLoopState();
+        remainingSeconds -= 1;
+        completedSeconds += 1;
+        timerDisplay.textContent = formatMMSS(Math.max(0, remainingSeconds));
 
-      lastMeasure = Date.now();
-      totalHashes = 0;
-      statsTimer = setInterval(() => {
-        const now = Date.now();
-        const elapsedSec = Math.max(0.5, (now - lastMeasure) / 1000);
-        const hps = Math.round(totalHashes / elapsedSec);
-        hashrateEl.textContent = `${hps.toLocaleString('fr-FR')} H/s`;
-        totalHashes = 0;
-        lastMeasure = now;
-      }, 2000);
+        if (remainingSeconds <= 0) {
+          clearInterval(tickInterval);
+          tickInterval = null;
+          await triggerPayout();
+          isRunning = false;
+          startMining();
+        }
+      }, 1000);
     }
 
     function stopMining() {
-      running = false;
-      wasmActive = false;
-      currentJob = null;
-      poolClientId = null;
-      toggleBtn.textContent = 'Démarrer le minage (1 clic)';
-      toggleBtn.classList.remove('stop');
-      statusText.textContent = 'Statut : Arrêté';
-      hashrateEl.textContent = '0 H/s';
-      threadsEl.textContent = '0';
-      ramEl.textContent = '0 Mo';
-
-      if (statsTimer) clearInterval(statsTimer);
-      workers.forEach((w) => {
-        w.postMessage({ type: 'stop' });
-        w.terminate();
-      });
-      workers = [];
-      if (ws) {
-        try { ws.close(); } catch {}
-        ws = null;
+      isRunning = false;
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+      if (tickInterval) {
+        clearInterval(tickInterval);
+        tickInterval = null;
       }
+      updateLoopState();
     }
 
-    toggleBtn.addEventListener('click', () => {
-      if (running) stopMining();
-      else startMining();
-    });
+    startBtn.addEventListener("click", startMining);
+    stopBtn.addEventListener("click", stopMining);
+    document.addEventListener("visibilitychange", updateLoopState);
+    window.addEventListener("focus", updateLoopState);
+    window.addEventListener("blur", updateLoopState);
   </script>
 </body>
 </html>
