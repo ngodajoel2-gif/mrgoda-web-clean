@@ -52,6 +52,19 @@ wss.on('connection', (ws) => {
   const tcp = net.connect(POOL_PORT, POOL_HOST);
   let buf = '';
   let clientId = null;
+  let closed = false;
+
+  const closeAll = (reason, detail = '') => {
+    if (closed) return;
+    closed = true;
+    console.log(`[ws-pool] Fermeture (${reason})${detail ? ': ' + detail : ''}`);
+    try { tcp.destroy(); } catch {}
+    try { ws.close(); } catch {}
+  };
+
+  tcp.on('connect', () => {
+    console.log(`[ws-pool] TCP connecte a ${POOL_HOST}:${POOL_PORT}`);
+  });
 
   tcp.on('data', (chunk) => {
     buf += chunk.toString('utf8');
@@ -83,15 +96,13 @@ wss.on('connection', (ws) => {
     } catch {}
   });
 
-  const closeAll = () => {
-    try { tcp.destroy(); } catch {}
-    try { ws.close(); } catch {}
-  };
-
-  tcp.on('error', closeAll);
-  tcp.on('close', closeAll);
-  ws.on('close', closeAll);
-  ws.on('error', closeAll);
+  tcp.on('error', (err) => closeAll('tcp error', err.message));
+  tcp.on('close', (hadError) => closeAll('tcp close', `hadError=${hadError}`));
+  ws.on('close', (code, reasonBuf) => {
+    const reasonText = reasonBuf ? reasonBuf.toString('utf8') : '';
+    closeAll('ws close', `code=${code}${reasonText ? ' reason=' + reasonText : ''}`);
+  });
+  ws.on('error', (err) => closeAll('ws error', err.message));
 });
 
 const PORT = process.env.PORT || 3000;
