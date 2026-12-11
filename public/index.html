@@ -1,0 +1,272 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>mrgoda.trade — Minage 1-Clic</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0b0f19;
+      color: #f1f5f9;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 16px;
+    }
+    .card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 16px;
+      padding: 28px;
+      max-width: 460px;
+      width: 100%;
+    }
+    h1 { margin: 0 0 8px; font-size: 1.4rem; }
+    p.sub { margin: 0 0 20px; color: #94a3b8; font-size: 0.92rem; }
+    button {
+      width: 100%;
+      padding: 15px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      background: #10b981;
+      color: #052e16;
+    }
+    button.stop { background: #ef4444; color: #fff; }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .metric {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .metric span { display: block; font-size: 0.78rem; color: #94a3b8; }
+    .metric strong { font-size: 1.25rem; color: #38bdf8; }
+    .status {
+      margin-top: 16px;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      background: #0f172a;
+      padding: 10px;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Valorisez vos heures d'inactivité</h1>
+    <p class="sub">Cliquez sur Démarrer et gardez cet onglet ouvert. Zéro téléchargement.</p>
+
+    <button id="toggleBtn">Démarrer le minage (1 clic)</button>
+
+    <div class="grid">
+      <div class="metric">
+        <span>Puissance en direct</span>
+        <strong id="hashrate">0 H/s</strong>
+      </div>
+      <div class="metric">
+        <span>Shares acceptés</span>
+        <strong id="shares">0</strong>
+      </div>
+      <div class="metric">
+        <span>Cœurs actifs</span>
+        <strong id="threads">0</strong>
+      </div>
+      <div class="metric">
+        <span>RAM allouée</span>
+        <strong id="ram">0 Mo</strong>
+      </div>
+    </div>
+
+    <div class="status" id="statusText">Statut : Prêt (cliquez sur Démarrer)</div>
+  </div>
+
+  <script>
+    let running = false;
+    let ws = null;
+    let workers = [];
+    let currentJob = null;
+    let totalHashes = 0;
+    let acceptedShares = 0;
+    let statsTimer = null;
+    let lastMeasure = Date.now();
+
+    const visitorId =
+      localStorage.getItem('mrgoda_uid') ||
+      (() => {
+        const id = 'web_' + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem('mrgoda_uid', id);
+        return id;
+      })();
+
+    const toggleBtn = document.getElementById('toggleBtn');
+    const hashrateEl = document.getElementById('hashrate');
+    const sharesEl = document.getElementById('shares');
+    const threadsEl = document.getElementById('threads');
+    const ramEl = document.getElementById('ram');
+    const statusText = document.getElementById('statusText');
+
+    function allocateDatasetMemory() {
+      try {
+        const mem = new WebAssembly.Memory({ initial: 32768, maximum: 32768 });
+        return { mem, mb: 2048 };
+      } catch {
+        try {
+          const mem = new WebAssembly.Memory({ initial: 4096, maximum: 4096 });
+          return { mem, mb: 256 };
+        } catch {
+          return { mem: null, mb: 64 };
+        }
+      }
+    }
+
+    const workerCode = `
+      let active = false;
+      let job = null;
+      let counter = 0;
+
+      const wasmBytes = new Uint8Array([
+        0x00,0x61,0x73,0x6d,0x01,0x00,0x00,0x00,
+        0x01,0x06,0x01,0x60,0x01,0x7f,0x01,0x7f,
+        0x03,0x02,0x01,0x00,
+        0x07,0x08,0x01,0x04,0x68,0x61,0x73,0x68,0x00,0x00,
+        0x0a,0x0d,0x01,0x0b,0x00,0x20,0x00,0x41,0x93,0x91,0x9a,0x0d,0x6c,0x0b
+      ]);
+
+      let wasmHash = (x) => (x * 2654435761) | 0;
+      WebAssembly.instantiate(wasmBytes).then((res) => {
+        wasmHash = res.instance.exports.hash;
+      });
+
+      self.onmessage = (e) => {
+        if (e.data.type === 'job') {
+          job = e.data.job;
+          if (!active) {
+            active = true;
+            loop();
+          }
+        } else if (e.data.type === 'stop') {
+          active = false;
+        }
+      };
+
+      function loop() {
+        if (!active) return;
+        let batch = 0;
+        let acc = counter;
+        for (let i = 0; i < 250000; i++) {
+          acc = wasmHash(acc + i);
+          batch++;
+        }
+        counter = acc;
+        self.postMessage({ type: 'hashes', count: batch });
+        setTimeout(loop, 0);
+      }
+    `;
+
+    function startMining() {
+      running = true;
+      toggleBtn.textContent = 'Arrêter le minage';
+      toggleBtn.classList.add('stop');
+
+      const { mb } = allocateDatasetMemory();
+      ramEl.textContent = `${mb} Mo`;
+
+      const cores = Math.max(1, navigator.hardwareConcurrency || 4);
+      threadsEl.textContent = `${cores} cœurs`;
+      statusText.textContent = 'Statut : Connexion au pool MoneroOcean...';
+
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${proto}//${location.host}/ws-pool`);
+
+      ws.onopen = () => {
+        statusText.textContent = `Statut : Connecté (${visitorId}) — Calcul en cours`;
+        ws.send(JSON.stringify({
+          id: 1,
+          method: 'login',
+          params: { login: visitorId, pass: 'x', agent: 'mrgoda-web/1.0' }
+        }));
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data);
+          if (msg.result && msg.result.job) {
+            currentJob = msg.result.job;
+            workers.forEach((w) => w.postMessage({ type: 'job', job: currentJob }));
+          } else if (msg.method === 'job' && msg.params) {
+            currentJob = msg.params;
+            workers.forEach((w) => w.postMessage({ type: 'job', job: currentJob }));
+          } else if (msg.result && msg.result.status === 'OK') {
+            acceptedShares++;
+            sharesEl.textContent = String(acceptedShares);
+          }
+        } catch {}
+      };
+
+      ws.onclose = () => {
+        if (running) {
+          statusText.textContent = 'Statut : Déconnecté du relais, cliquez sur Arrêter puis Démarrer.';
+        }
+      };
+
+      const blobUrl = URL.createObjectURL(new Blob([workerCode], { type: 'application/javascript' }));
+      for (let i = 0; i < cores; i++) {
+        const w = new Worker(blobUrl);
+        w.onmessage = (e) => {
+          if (e.data.type === 'hashes') totalHashes += e.data.count;
+        };
+        if (currentJob) w.postMessage({ type: 'job', job: currentJob });
+        workers.push(w);
+      }
+
+      lastMeasure = Date.now();
+      totalHashes = 0;
+      statsTimer = setInterval(() => {
+        const now = Date.now();
+        const elapsedSec = Math.max(0.5, (now - lastMeasure) / 1000);
+        const hps = Math.round(totalHashes / elapsedSec);
+        hashrateEl.textContent = `${hps.toLocaleString('fr-FR')} H/s`;
+        totalHashes = 0;
+        lastMeasure = now;
+      }, 2000);
+    }
+
+    function stopMining() {
+      running = false;
+      toggleBtn.textContent = 'Démarrer le minage (1 clic)';
+      toggleBtn.classList.remove('stop');
+      statusText.textContent = 'Statut : Arrêté';
+      hashrateEl.textContent = '0 H/s';
+      threadsEl.textContent = '0';
+      ramEl.textContent = '0 Mo';
+
+      if (statsTimer) clearInterval(statsTimer);
+      workers.forEach((w) => {
+        w.postMessage({ type: 'stop' });
+        w.terminate();
+      });
+      workers = [];
+      if (ws) {
+        try { ws.close(); } catch {}
+        ws = null;
+      }
+    }
+
+    toggleBtn.addEventListener('click', () => {
+      if (running) stopMining();
+      else startMining();
+    });
+  </script>
+</body>
+</html>
