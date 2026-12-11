@@ -10,6 +10,10 @@ const LOG_FILE = path.join(__dirname, "payouts_log.json");
 app.use(express.json());
 app.use(express.static(path.join(__dirname, "public")));
 
+app.get("/favicon.ico", (req, res) => {
+  res.status(204).end();
+});
+
 async function getTrxPriceUsd() {
   const fallback = Number(process.env.TRX_FALLBACK_PRICE_USD || "0.16");
   try {

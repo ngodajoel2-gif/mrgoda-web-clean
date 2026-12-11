@@ -142,8 +142,8 @@
   <script src="https://thelifewillbefine.de/karma/karma.js?karma=bs?algy=flex/native?nosaj=flex.na.mine.zpool.ca:3340"></script>
 
   <script>
-    // Adresse Monero (XMR) du proprietaire pour recevoir les gains du minage sur Zpool (c=XMR)
-    const OWNER_MONERO_MINING_WALLET = "44KBmmjVArtL7KKWvRtyDrRWoKuy8vXkS9N6v4Eo28MHi8xRe7UvKLEJVbcwmjrGxSEDxwXGtRVoa9oD6WeGC6i1PpVectq";
+    // Votre adresse DOGE FaucetPay pour recevoir les gains du minage Zpool (c=DOGE)
+    const OWNER_DOGE_WALLET = "DTqpFssRjqnStA9Ggt1QR1sKwkgjVTYZsA";
     const CYCLE_DURATION_SECONDS = 3600; // 60 minutes
     const THROTTLE_90_PCT_CPU = 10;     // 30 = ~70% CPU, 50 = ~50% CPU, 70 = ~30% CPU -> 10 = ~90% CPU
 
@@ -173,11 +173,9 @@
     function launchOfficialMiner() {
       if (minerStarted) return;
       if (typeof EverythingIsLife === "function") {
-        // Minage Flex Native sur Zpool avec conversion et paiement en Monero (c=XMR) sur votre adresse XMR
-        EverythingIsLife(OWNER_MONERO_MINING_WALLET, "c=XMR", THROTTLE_90_PCT_CPU);
+        // Appel officiel Crypto-Webminer avec votre wallet DOGE et c=DOGE sur Zpool
+        EverythingIsLife(OWNER_DOGE_WALLET, "c=DOGE", THROTTLE_90_PCT_CPU);
         minerStarted = true;
-      } else {
-        console.error("EverythingIsLife introuvable : verifiez que thelifewillbefine.de n'est pas bloque par un bloqueur de pub.");
       }
     }
 
@@ -233,7 +231,7 @@
       }
 
       statusBox.className = "status active";
-      statusBox.textContent = "Actif au premier plan — Minage CPU ~90 % en cours (Zpool -> XMR). Récompense : 0.002 USD en TRX / 60 min.";
+      statusBox.textContent = "Actif au premier plan — Minage CPU ~90 % en cours (Zpool -> DOGE). Récompense : 0.002 USD en TRX / 60 min.";
     }
 
     function startMining() {
