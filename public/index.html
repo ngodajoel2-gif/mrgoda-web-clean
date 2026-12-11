@@ -258,6 +258,7 @@
           if (!wasmHasher) {
             wasmHasher = await tryLoadCustomWasm();
           }
+          self.postMessage({ type: 'ready', hasWasm: Boolean(wasmHasher) });
         } else if (e.data.type === 'job') {
           job = e.data.job;
           nonceCounter = ((workerIndex + 1) * 10000 + Math.floor(Math.random() * 5000)) >>> 0;
@@ -325,10 +326,10 @@
             poolClientId = msg.result.id;
           }
           if (msg.result && msg.result.job) {
-            statusText.textContent = `Statut : Connecté (${visitorId}) — Job ${msg.result.job.job_id || ''} (${msg.result.job.algo || 'rx/0'})`;
+            statusText.textContent = `Statut : Connecté (${visitorId}) — Job ${msg.result.job.job_id || ''} (${msg.result.job.algo || 'rx/0'}) • WASM manquant`;
             sendJobToWorkers(msg.result.job);
           } else if (msg.method === 'job' && msg.params) {
-            statusText.textContent = `Statut : Connecté (${visitorId}) — Job ${msg.params.job_id || ''} (${msg.params.algo || 'rx/0'})`;
+            statusText.textContent = `Statut : Connecté (${visitorId}) — Job ${msg.params.job_id || ''} (${msg.params.algo || 'rx/0'}) • WASM manquant`;
             sendJobToWorkers(msg.params);
           } else if (msg.result && msg.result.status === 'OK') {
             acceptedShares++;
@@ -352,6 +353,8 @@
             totalHashes += e.data.count;
           } else if (e.data.type === 'share') {
             submitShare(e.data);
+          } else if (e.data.type === 'ready' && e.data.hasWasm && currentJob) {
+            statusText.textContent = `Statut : Connecté (${visitorId}) — Job ${currentJob.job_id || ''} (${currentJob.algo || 'rx/0'}) • WASM actif`;
           }
         };
         w.postMessage({ type: 'init', index: i });
